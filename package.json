@@ -1,0 +1,24 @@
+{
+  "name": "crush-timer-remotion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reverse-engineered Remotion animation template: 'What If You Could See How Long Someone Has a Crush on You'",
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts CrushTimer out/still.png --frame=300",
+    "render:preview": "remotion render src/index.ts CrushTimer out/preview.mp4 --frames=0-899 --scale=0.5 --concurrency=4",
+    "render:full": "remotion render src/index.ts CrushTimer out/crush-timer-full.mp4 --codec=h264 --crf=20",
+    "srt": "node scripts/parse-srt.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.549",
+    "@remotion/google-fonts": "^4.0.549",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^7.0.2"
+  }
+}

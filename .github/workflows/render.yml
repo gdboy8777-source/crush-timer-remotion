@@ -1,0 +1,63 @@
+name: Render full video
+
+on:
+  workflow_dispatch:
+    inputs:
+      captions:
+        description: 'Burn Bengali captions (true/false)'
+        default: 'true'
+  push:
+    branches: [main]
+    paths: ['src/**', 'data/**', 'package.json']
+
+jobs:
+  render-chunks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Install Chrome dependencies
+        run: sudo apt-get update && sudo apt-get install -y libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libgbm1 libasound2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libpango-1.0-0 ffmpeg
+      - name: Render chunk ${{ matrix.chunk }}
+        run: |
+          TOTAL=24780; PER=3098
+          START=$(( ${{ matrix.chunk }} * PER )); END=$(( START + PER - 1 )); [ $END -gt $((TOTAL-1)) ] && END=$((TOTAL-1))
+          CAP=${{ github.event.inputs.captions || 'true' }}
+          npx remotion render src/index.ts CrushTimer out/chunk-${{ matrix.chunk }}.mp4 --frames=$START-$END --codec=h264 --crf=20 --props="{\"audio\":false,\"captions\":$CAP}" --concurrency=4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk }}
+          path: out/chunk-${{ matrix.chunk }}.mp4
+
+  stitch:
+    needs: render-chunks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: chunks
+      - name: Concatenate
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          for i in 0 1 2 3 4 5 6 7; do echo "file 'chunks/chunk-$i/chunk-$i.mp4'" >> list.txt; done
+          ffmpeg -f concat -safe 0 -i list.txt -c copy crush-timer-full.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crush-timer-full
+          path: crush-timer-full.mp4
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: render-${{ github.run_number }}
+          name: Full render #${{ github.run_number }}
+          files: crush-timer-full.mp4
